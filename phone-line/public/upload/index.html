@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>העלאת רשימה לקו · סטודיו הדגמה</title>
+<style>
+  /* Same palette as the studio app: plum and cream. System fonts only (nothing from other sites). */
+  :root {
+    --bg: #F8F4F2; --surface: #FFFFFF; --text: #2E2A2B; --muted: #6E6466; --border: #EADFDB;
+    --primary: #6E3F55; --primary-soft: #F2E7EC; --accent: #B98A73;
+    --ok: #2F6B47; --ok-soft: #E6F1EA; --err: #A63A32; --err-soft: #F8E7E5; --focus: #D39B2A;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI", Arial, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 40px 16px 64px; display: flex; flex-direction: column; gap: 20px; }
+  .brand { direction: ltr; text-align: center; color: var(--primary); }
+  .brand small { display: block; font-size: 12px; letter-spacing: .42em; color: var(--muted); }
+  .brand b { display: block; font-size: 28px; font-weight: 300; letter-spacing: .28em; }
+  h1 { font-size: 26px; font-weight: 500; margin: 0; text-align: center; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+  label { font-weight: 500; display: block; margin-bottom: 6px; }
+  .help { color: var(--muted); font-size: 15px; margin: 0; }
+  input[type=password], input[type=text] { width: 100%; height: 46px; border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; font: inherit; direction: ltr; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row input { flex: 1; }
+  button { font: inherit; cursor: pointer; border-radius: 999px; }
+  .link { background: none; border: 0; color: var(--primary); padding: 4px 8px; }
+  .primary { background: var(--primary); color: #fff; border: 0; height: 48px; padding: 0 28px; font-weight: 500; }
+  .primary:disabled { opacity: .45; cursor: default; }
+  input[type=file] { font: inherit; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .preview { background: var(--primary-soft); border-radius: 10px; padding: 12px 14px; margin: 0; }
+  .preview li { margin: 2px 0; }
+  .msg { border-radius: 10px; padding: 12px 14px; margin: 0; }
+  .msg.ok { background: var(--ok-soft); color: var(--ok); }
+  .msg.err { background: var(--err-soft); color: var(--err); }
+  .msg.warn { background: #FBF1DF; color: #85590F; }
+  bdi { unicode-bidi: isolate; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><small>STUDIO</small><b>DEMO</b></div>
+  <h1>העלאת רשימה לקו הטלפוני</h1>
+
+  <div class="card">
+    <div>
+      <label for="pw">סיסמה</label>
+      <div class="row">
+        <input id="pw" type="password" autocomplete="current-password">
+        <button class="link" type="button" id="show">הצגה</button>
+      </div>
+    </div>
+    <div>
+      <label for="file">הקובץ מהדיסק און קי</label>
+      <p class="help">הקובץ ששמרת בתוכנה בכפתור "שמירת רשימה לקו". שמו מתחיל ב"רשימה-לקו".</p>
+      <input id="file" type="file" accept=".json,application/json">
+    </div>
+    <ul class="preview" id="preview" hidden></ul>
+    <p class="msg" id="msg" role="status" hidden></p>
+    <p class="msg warn" id="phonemsg" hidden></p>
+    <p class="msg warn" id="keymsg" role="alert" hidden></p>
+    <div><button class="primary" id="go" type="button" disabled>העלאה לקו</button></div>
+  </div>
+
+  <p class="help">אחרי שההעלאה הצליחה אפשר למחוק את הקובץ מהדיסק און קי.</p>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const KIND = 'pilates-phone-line-export';
+  let fileText = null;
+
+  // dd/mm/yyyy from 'YYYY-MM-DD' or an ISO time
+  // 'YYYY-MM-DD' -> DD/MM/YYYY. A full time (createdAt, in UTC) is shown as the date in Israel:
+  // a file saved after midnight in Israel is still the day before in UTC.
+  const ilDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const date = (v) => {
+    const t = String(v);
+    if (t.length > 10 && !isNaN(Date.parse(t))) return ilDate.format(new Date(t));
+    const s = t.slice(0, 10).split('-');
+    return `${s[2]}/${s[1]}/${s[0]}`;
+  };
+
+  function show(kind, text) {
+    const m = $('msg');
+    m.hidden = !text;
+    m.className = 'msg ' + kind;
+    m.textContent = text || '';
+  }
+
+  function preview(d) {
+    const ul = $('preview');
+    const phones = d.students.reduce((n, s) => n + s.phones.length, 0);
+    const items = [
+      `נשמר בתוכנה ב-${date(d.createdAt)}`,
+      `${d.students.length} מתאמנות (${phones} מספרי טלפון)`,
+      `${d.classes.length} קבוצות, ${d.occurrences.length} שיעורים עד ${date(d.until)}`,
+    ];
+    ul.replaceChildren(...items.map((t) => { const li = document.createElement('li'); li.textContent = t; return li; }));
+    ul.hidden = false;
+  }
+
+  $('show').addEventListener('click', () => {
+    const p = $('pw');
+    p.type = p.type === 'password' ? 'text' : 'password';
+    $('show').textContent = p.type === 'password' ? 'הצגה' : 'הסתרה';
+  });
+
+  $('file').addEventListener('change', async () => {
+    fileText = null;
+    $('go').disabled = true;
+    $('preview').hidden = true;
+    $('keymsg').hidden = true;
+    $('phonemsg').hidden = true;
+    show('', '');
+    const f = $('file').files[0];
+    if (!f) return;
+    let d;
+    try {
+      d = JSON.parse(await f.text());
+    } catch {
+      return show('err', 'זה לא קובץ הרשימה. בחרי את הקובץ שמתחיל ב"רשימה-לקו".');
+    }
+    if (!d || d.kind !== KIND) return show('err', 'זה לא קובץ הרשימה (אולי זה קובץ גיבוי). בחרי את הקובץ שמתחיל ב"רשימה-לקו".');
+    // The same versions as FORMATS in src/upload.js (the server checks again).
+    if (![1, 2].includes(d.formatVersion)) return show('err', 'הקובץ נשמר בגרסה אחרת של התוכנה. צריך לעדכן את הקו.');
+    fileText = JSON.stringify(d);
+    preview(d);
+    $('go').disabled = false;
+  });
+
+  const ERRORS = {
+    password: 'הסיסמה לא נכונה.',
+    locked: 'היו יותר מדי ניסיונות עם סיסמה שגויה. אפשר לנסות שוב בעוד רבע שעה.',
+    'not-line-file': 'זה לא קובץ הרשימה.',
+    version: 'הקובץ נשמר בגרסה אחרת של התוכנה. צריך לעדכן את הקו.',
+    'not-json': 'הקובץ לא תקין. שמרי אותו שוב בתוכנה.',
+    invalid: 'הקובץ לא תקין. שמרי אותו שוב בתוכנה.',
+    'too-big': 'הקובץ גדול מדי.',
+  };
+
+  $('go').addEventListener('click', async () => {
+    if (!fileText) return;
+    if (!$('pw').value) { show('err', 'חסרה סיסמה.'); $('pw').focus(); return; }
+    $('go').disabled = true;
+    show('', 'מעלה…');
+    $('msg').className = 'msg';
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-upload-password': $('pw').value },
+        body: fileText,
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok && body.ok) {
+        const s = body.summary;
+        show('ok', `הרשימה עלתה לקו: ${s.students} מתאמנות ו-${s.occurrences} שיעורים עד ${date(s.until)}`
+          + (s.events ? `, ועוד ${s.events === 1 ? 'שיעור אחד' : s.events + ' שיעורים'} עם הרשמה.` : '.'));
+        // New students the teacher added by phone, not yet in the studio app.
+        const po = body.phoneOnly || [];
+        if (po.length) {
+          $('phonemsg').textContent = (po.length === 1
+            ? 'מתאמנת אחת נוספה בטלפון ועדיין לא בתוכנה: '
+            : `${po.length} מתאמנות נוספו בטלפון ועדיין לא בתוכנה: `)
+            + po.map((x) => x.phone).join(', ')
+            + '. הקו ממשיך לזהות אותן. כדי שיהיה להן שם, הוסיפי אותן בתוכנה עם אותו מספר טלפון, ושמרי שוב את הרשימה לקו.';
+          $('phonemsg').hidden = false;
+        }
+        // The Yemot key (for tzintukim) expires once a year: a month before, a reminder.
+        const k = body.keyReminder;
+        if (k) {
+          $('keymsg').textContent = k.state === 'expired'
+            ? `מפתח הקו הטלפוני (מפתח ה-API של ימות המשיח, לצינתוקים) פג תוקף ב-${date(k.date)}, והקו לא שולח צינתוקים. פני למי שמתחזקת את המערכת כדי לחדש אותו.`
+            : `מפתח הקו הטלפוני (מפתח ה-API של ימות המשיח, לצינתוקים) יפוג ב-${date(k.date)}. פני למי שמתחזקת את המערכת כדי לחדש אותו.`;
+          $('keymsg').hidden = false;
+        }
+        return;
+      }
+      show('err', ERRORS[body.error] || 'ההעלאה לא הצליחה. נסי שוב בעוד רגע.');
+    } catch {
+      show('err', 'אין חיבור לאינטרנט, או שהאתר חסום. נסי שוב בעוד רגע.');
+    }
+    $('go').disabled = false;
+  });
+</script>
+</body>
+</html>

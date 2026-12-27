@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>יומן הקו · סטודיו הדגמה</title>
+<style>
+  /* Same palette as the upload page (plum and cream). System fonts only (nothing from other sites).
+     The data comes from /api/logs (src/log.js), with the upload page's password. */
+  :root {
+    --bg: #F8F4F2; --surface: #FFFFFF; --text: #2E2A2B; --muted: #6E6466; --border: #EADFDB;
+    --primary: #6E3F55; --primary-soft: #F2E7EC; --accent: #B98A73;
+    --ok: #2F6B47; --ok-soft: #E6F1EA; --err: #A63A32; --err-soft: #F8E7E5; --warn: #85590F; --warn-soft: #FBF1DF; --focus: #D39B2A;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 "Segoe UI", Arial, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 16px 64px; display: flex; flex-direction: column; gap: 18px; }
+  .brand { direction: ltr; text-align: center; color: var(--primary); }
+  .brand small { display: block; font-size: 12px; letter-spacing: .42em; color: var(--muted); }
+  .brand b { display: block; font-size: 26px; font-weight: 300; letter-spacing: .28em; }
+  h1 { font-size: 24px; font-weight: 500; margin: 0; text-align: center; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+  [hidden] { display: none !important; } /* .card sets display, which would show a hidden form */
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  label { font-weight: 500; font-size: 14px; }
+  input, select { height: 42px; border: 1px solid var(--border); border-radius: 10px; padding: 0 10px; font: inherit; background: var(--surface); color: var(--text); }
+  input[type=password], input[type=tel] { direction: ltr; width: 180px; }
+  button { font: inherit; cursor: pointer; border-radius: 999px; }
+  .primary { background: var(--primary); color: #fff; border: 0; height: 42px; padding: 0 22px; font-weight: 500; }
+  .link { background: none; border: 0; color: var(--primary); padding: 2px 4px; text-decoration: underline; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .msg { border-radius: 10px; padding: 10px 14px; margin: 0; }
+  .msg.err { background: var(--err-soft); color: var(--err); }
+  .msg.info { background: var(--primary-soft); color: var(--primary); }
+  .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; }
+  th, td { text-align: start; padding: 9px 12px; border-top: 1px solid var(--border); vertical-align: top; }
+  th { border-top: 0; font-size: 13px; color: var(--muted); font-weight: 500; background: var(--bg); }
+  td.when { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+  td.who bdi { display: block; }
+  td.who .phone { direction: ltr; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .chip { display: inline-block; border-radius: 99px; padding: 1px 10px; font-size: 13px; font-weight: 500; background: var(--primary-soft); color: var(--primary); white-space: nowrap; }
+  tr.warn .chip { background: var(--warn-soft); color: var(--warn); }
+  tr.error .chip { background: var(--err-soft); color: var(--err); }
+  tr.error { background: #FFF8F7; }
+  tr.step .chip { background: var(--bg); color: var(--muted); }
+  ul.said { margin: 4px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 14px; }
+  pre { margin: 6px 0 0; white-space: pre-wrap; direction: ltr; text-align: left; font-size: 12px; color: var(--muted); max-height: 160px; overflow: auto; }
+  .more { display: flex; justify-content: center; }
+  .help { color: var(--muted); font-size: 14px; margin: 0; }
+  bdi { unicode-bidi: isolate; }
+  /* Tabs: the log, and "who is coming" (/api/rosters, src/rosters.js). */
+  .tabs { display: flex; justify-content: center; gap: 8px; }
+  .tab { background: var(--surface); border: 1px solid var(--border); color: var(--text); height: 40px; padding: 0 22px; }
+  .tab[aria-selected=true] { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .monthbar { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .monthbar b { font-weight: 500; font-size: 18px; min-width: 150px; text-align: center; }
+  .ghost { background: var(--surface); border: 1px solid var(--border); color: var(--primary); height: 38px; padding: 0 16px; }
+  .ghost:disabled { color: var(--border); cursor: default; }
+  .lessons { display: flex; flex-direction: column; gap: 8px; }
+  .lesson { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  .lesson > button { width: 100%; background: none; border: 0; border-radius: 14px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; text-align: start; color: var(--text); }
+  .lesson > button .day { font-weight: 500; min-width: 150px; font-variant-numeric: tabular-nums; }
+  .lesson > button .count { color: var(--muted); font-size: 14px; }
+  .lesson > button .note { color: var(--muted); font-size: 13px; }
+  .lesson > button::after { content: "▾"; margin-inline-start: auto; color: var(--muted); }
+  .lesson.open > button::after { content: "▴"; }
+  .lesson.past > button .day { color: var(--muted); }
+  .lesson.today { border-color: var(--accent); }
+  .people { list-style: none; margin: 0; padding: 4px 16px 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; }
+  .people li { display: flex; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--bg); }
+  .people li:last-child { border-bottom: 0; }
+  .people .phone { direction: ltr; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .people .chip { margin-inline-start: auto; }
+  .people li.cancelled bdi:first-child { text-decoration: line-through; color: var(--muted); }
+  .chip.cancelled { background: var(--err-soft); color: var(--err); }
+  .chip.makeup, .chip.teacher { background: var(--ok-soft); color: var(--ok); }
+  .chip.waiting { background: var(--warn-soft); color: var(--warn); }
+  .chip.regular { background: var(--bg); color: var(--muted); }
+  .empty { color: var(--muted); padding: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><small>STUDIO</small><b>DEMO</b></div>
+  <h1>יומן הקו הטלפוני</h1>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" type="button" role="tab" id="tab-log" aria-selected="true">יומן</button>
+    <button class="tab" type="button" role="tab" id="tab-who" aria-selected="false">מי מגיעה</button>
+  </div>
+
+  <form class="card" id="whopw" hidden>
+    <div class="field">
+      <label for="pw2">סיסמה (כמו בדף ההעלאה)</label>
+      <input id="pw2" type="password" autocomplete="current-password">
+    </div>
+    <button class="primary" type="submit">הצגה</button>
+  </form>
+
+  <section id="who" hidden>
+    <div class="monthbar">
+      <button class="ghost" type="button" id="prevMonth">→ החודש הקודם</button>
+      <b id="monthName"></b>
+      <button class="ghost" type="button" id="nextMonth">החודש הבא ←</button>
+    </div>
+    <p class="help" style="text-align:center">לחיצה על שיעור מציגה מי הקו חושב שמגיעה אליו.</p>
+    <div class="lessons" id="lessons"></div>
+  </section>
+
+  <form class="card" id="filters">
+    <div class="field">
+      <label for="pw">סיסמה (כמו בדף ההעלאה)</label>
+      <input id="pw" type="password" autocomplete="current-password">
+    </div>
+    <div class="field">
+      <label for="kind">מה להציג</label>
+      <select id="kind">
+        <option value="">הכל</option>
+        <option value="level:error">רק שגיאות</option>
+        <option value="level:warn">רק אזהרות</option>
+        <option value="call,admin_call,unknown_caller,info_call">שיחות</option>
+        <option value="callback_request,callback_done">בקשות לשיחה עם המורה</option>
+        <option value="cancel,cancel_late">ביטולים</option>
+        <option value="makeup,makeup_taken,makeup_no_right,takeback_blocked,waitlist">השלמות ורשימת המתנה</option>
+        <option value="special_signup,special_full,special_closed,special_cancel,special_cancel_late,admin_special_open,admin_special_tzintuk,admin_special_close,admin_special_reopen,admin_special_remove">שיעורים עם הרשמה</option>
+        <option value="admin_cancel,admin_restore,admin_move,admin_add,admin_new_student,admin_remove,admin_code_wrong,admin_locked">פעולות של המורה</option>
+        <option value="msg_record,msg_tzintuk,msg_delete,msg_restore,prompt_record,prompt_delete">הודעות והקלטות</option>
+        <option value="tzintuk,tzintuk_failed,tzintuk_skipped">צינתוקים</option>
+        <option value="upload,upload_password,password_locked,upload_invalid">העלאות רשימה</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="phone">טלפון (או חלק ממנו)</label>
+      <input id="phone" type="tel" inputmode="numeric">
+    </div>
+    <button class="primary" type="submit">הצגה</button>
+    <p class="help" id="callnote" hidden>מוצגת שיחה אחת, מההתחלה, עם כל הצעדים. <button type="button" class="link" id="allcalls">חזרה לכל היומן</button></p>
+  </form>
+
+  <p class="msg" id="msg" role="status" hidden></p>
+
+  <div class="table-wrap" id="wrap" hidden>
+    <table>
+      <thead><tr><th>מתי (שעון ישראל)</th><th>מה קרה</th><th>מי</th><th>פרטים</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <div class="more" id="moreWrap"><button class="primary" type="button" id="more" hidden>עוד</button></div>
+  <p class="help" id="loghelp">היומן שומר שנה אחורה. "כל השיחה" מציג גם כל הקשה, ומה הקו אמר אחריה.</p>
+  <p class="help" id="whohelp" hidden>שיעורים שעברו נשמרים בכל העלאה של רשימה, שנה אחורה. מה שמוצג הוא מה שהקו ידע: הביטולים, ההשלמות ורשימת ההמתנה נעשו בטלפון, והקבועות הן לפי הרשימה האחרונה שהועלתה לפני השיעור. שיעור שהמורה ביטלה לא מוצג.</p>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const LABEL = {
+    call: 'שיחה של מתאמנת', admin_call: 'שיחה של המורה', unknown_caller: 'מספר לא רשום (קו המידע)', info_call: 'מתאמנת בניסיון (קו המידע)',
+    callback_request: 'השאירה שם לשיחה עם המורה', callback_done: 'המורה מחקה בקשה לשיחה',
+    special_signup: 'נרשמה לשיעור עם הרשמה', special_full: 'רצתה להירשם והשיעור מלא', special_closed: 'רצתה להירשם וההרשמה סגורה',
+    special_cancel: 'ביטלה הרשמה לשיעור מיוחד', special_cancel_late: 'ביטול הרשמה מאוחר מדי',
+    admin_special_open: 'המורה פתחה שיעור עם הרשמה', admin_special_tzintuk: 'המורה שלחה צינתוק לשיעור עם הרשמה',
+    admin_special_close: 'המורה סגרה הרשמה', admin_special_reopen: 'המורה פתחה הרשמה מחדש', admin_special_remove: 'המורה הסירה משתתפת',
+    cancel: 'ביטול שיעור', cancel_late: 'ביטול מאוחר מדי', makeup: 'נרשמה להשלמה', makeup_taken: 'ההשלמה נתפסה', makeup_no_right: 'אין זכות להשלמה', takeback_blocked: 'לא הוחזרה לשיעור שביטלה (יש עליו השלמה)',
+    waitlist: 'רשימת המתנה',
+    admin_cancel: 'המורה ביטלה שיעור', admin_restore: 'המורה החזירה שיעור', admin_move: 'המורה הזיזה שיעור',
+    admin_add: 'המורה הוסיפה מתאמנת', admin_new_student: 'המורה הוסיפה מתאמנת חדשה בטלפון', admin_remove: 'המורה הסירה מתאמנת',
+    admin_code_wrong: 'קוד מנהלת שגוי', admin_locked: 'קוד שגוי 3 פעמים',
+    msg_record: 'הודעה חדשה הוקלטה', msg_tzintuk: 'צינתוק על הודעה חדשה', msg_delete: 'הודעה נמחקה', msg_restore: 'הודעה הוחזרה',
+    prompt_record: 'משפט הוקלט', prompt_delete: 'הקלטת משפט נמחקה',
+    tzintuk: 'צינתוק נשלח', tzintuk_failed: 'צינתוק נכשל', tzintuk_skipped: 'צינתוק לא נשלח (אין מפתח)',
+    upload: 'רשימה הועלתה', upload_password: 'העלאה: סיסמה שגויה', password_locked: 'כתובת נחסמה: יותר מדי סיסמאות שגויות', upload_invalid: 'העלאה: קובץ לא תקין',
+    error: 'שגיאה', step: 'צעד בשיחה',
+  };
+  // The question a step answered (the input names in src/ivr/*.js). Anything else shows as it is.
+  const ASKED = {
+    start: 'תחילת השיחה', lang: 'בחירת שפה', menu: 'תפריט ראשי', info: 'תפריט קו המידע',
+    cancelPick: 'בחירת שיעור לביטול', cancelConfirm: 'אישור ביטול',
+    makeupPick: 'בחירת שיעור להשלמה', fullPick: 'בחירת שיעור מלא (רשימת המתנה)',
+    msg: 'הודעות מהמורה', specialPick: 'בחירת שיעור עם הרשמה', specialConfirm: 'אישור הרשמה',
+    code: 'קוד המנהלת', pick: 'בחירת שיעור', free: 'מקומות פנויים', restoreConfirm: 'אישור החזרת שיעור',
+    moveDay: 'הזזה: יום', moveTime: 'הזזה: שעה', moveConfirm: 'אישור הזזה',
+    phone: 'מספר טלפון', personConfirm: 'אישור הוספה או הסרה', newConfirm: 'אישור מתאמנת חדשה',
+    msgMenu: 'תפריט הודעות', msgItem: 'הודעה', msgTzintuk: 'צינתוק על הודעה', msgRestoreConfirm: 'אישור החזרת הודעה', record: 'הקלטת הודעה',
+    cbItem: 'בקשות לשיחה', cbRecord: 'הקלטת שם', pItem: 'הקלטת משפטים', pRecording: 'הקלטת משפט',
+    spMenu: 'שיעורים עם הרשמה', spItem: 'שיעור עם הרשמה', spType: 'סוג שיעור חדש', spConfirm: 'אישור', spNewTz: 'צינתוק לשיעור חדש', spRemove: 'הסרת משתתפת',
+  };
+  const pressedText = (v) => v === undefined || v === null || v === '' || v === 'None' ? 'לא הקישה' : 'הקישה ' + v;
+  const WHY = { special: 'שיעור עם הרשמה', placeFreed: 'התפנה מקום', newMessage: 'הודעה חדשה', 'classChanged:cancelled': 'שיעור בוטל', 'classChanged:moved': 'שיעור הוזז', 'classChanged:restored': 'שיעור הוחזר' };
+  const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+  const when = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const dmy = (d) => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '';
+  const dayOf = (d) => d ? 'יום ' + DAYS[new Date(d + 'T12:00:00Z').getUTCDay()] : '';
+  const cls = (x) => x && x.date ? `${dayOf(x.date)} ${dmy(x.date)} ${x.time || ''}`.trim() : '';
+
+  // One readable line per event; the raw details stay available below it.
+  function describe(e) {
+    const d = e.detail || {};
+    switch (e.kind) {
+      case 'cancel': return [cls(d),
+        d.regular === true ? 'השיעור הקבוע שלה' : d.regular === false ? 'שיעור השלמה שקבעה' : '',
+        d.capacity ? `נשארו ${d.freeAfter} מקומות פנויים מתוך ${d.capacity}` : '',
+        d.waiting ? `${d.waiting} ממתינות קיבלו צינתוק` : ''].filter(Boolean).join(' · ');
+      case 'makeup': return [cls(d),
+        d.own ? 'חזרה למקום הקבוע שלה (אחרי שביטלה)' : '',
+        d.right && d.right.date ? `על הביטול של ${cls(d.right)}, בתוקף עד ${dmy(d.right.until)}` : '',
+        d.capacity ? `נשארו ${d.freeAfter} מקומות פנויים מתוך ${d.capacity}` : ''].filter(Boolean).join(' · ');
+      case 'makeup_no_right': return d.atMenu ? 'הקישה 2 ואין לה ביטול שאפשר להשלים עליו' : cls(d);
+      case 'step': return `${ASKED[d.asked] || d.asked || ''}${d.asked === 'start' ? '' : ' · ' + pressedText(d.pressed)}`;
+      case 'cancel_late': case 'makeup_taken': case 'takeback_blocked': case 'waitlist':
+      case 'admin_cancel': case 'admin_restore': return cls(d);
+      case 'admin_move': return d.back ? `${cls(d)} ← חזרה למקום המקורי` : `${cls(d)} ← ${cls({ date: d.toDate, time: d.toTime })}`;
+      case 'admin_add': return `${d.student || ''} · ${cls(d)} · ${d.taken} מתוך ${d.capacity}`;
+      case 'admin_new_student': return `${d.student || ''} · ${cls(d)} · ${d.taken} מתוך ${d.capacity}`;
+      case 'admin_remove': return `${d.student || ''} · ${cls(d)}`;
+      case 'admin_code_wrong': case 'admin_locked': return `ניסיון ${d.tries}`;
+      case 'msg_record': case 'msg_tzintuk': case 'msg_delete': case 'msg_restore': return `הודעה ${d.num}`;
+      case 'callback_request': case 'callback_done': return `בקשה ${d.num}`;
+      case 'special_signup': case 'special_full': case 'special_closed': case 'special_cancel': case 'special_cancel_late':
+      case 'admin_special_open': case 'admin_special_tzintuk': case 'admin_special_close': case 'admin_special_reopen': case 'admin_special_remove':
+        return [d.type === 'hypopressive' ? 'היפופרסיב' : 'שיעור מיוחד', cls(d), d.student, d.taken !== undefined ? `${d.taken} מתוך ${d.capacity}` : ''].filter(Boolean).join(' · ');
+      case 'prompt_record': case 'prompt_delete': return String(d.id || '');
+      case 'tzintuk': case 'tzintuk_failed': case 'tzintuk_skipped':
+        return [WHY[d.why] || d.why, cls(d), `${(d.phones || []).length} מספרים`, d.message].filter(Boolean).join(' · ');
+      case 'upload': return `${d.students} מתאמנות, ${d.classes} קבוצות, עד ${dmy(d.until)}`;
+      case 'upload_invalid': return [d.error, d.what].filter(Boolean).join(' · ');
+      case 'error': return [d.where === 'call' ? 'בשיחה' : d.where === 'upload' ? 'בהעלאה' : d.where, d.step && `בשלב ${d.step}`, d.message].filter(Boolean).join(' · ');
+      default: return '';
+    }
+  }
+
+  let next = 0; let callId = '';
+  try { $('pw').value = sessionStorage.getItem('logs-pw') || ''; } catch {}
+
+  async function load(append) {
+    const pw = $('pw').value;
+    if (!pw) { show('צריך להקליד סיסמה', 'err'); return; }
+    try { sessionStorage.setItem('logs-pw', pw); } catch {}
+    const q = new URLSearchParams({ limit: '100' });
+    const k = $('kind').value;
+    const phone = $('phone').value.replace(/\D/g, '');
+    if (callId) q.set('call', callId); // one call, as it happened: every step, no other filter
+    else {
+      if (k.startsWith('level:')) q.set('level', k.slice(6)); else if (k) q.set('kind', k);
+      if (phone) q.set('phone', phone);
+    }
+    if (append && next) q.set(callId ? 'after' : 'before', String(next));
+    show('טוען...', 'info');
+    let res;
+    try { res = await fetch('/api/logs?' + q, { headers: { 'x-logs-password': pw } }); }
+    catch { show('אין חיבור לאינטרנט, או שהאתר חסום. אפשר לנסות שוב.', 'err'); return; }
+    if (res.status === 401) { show('הסיסמה שגויה', 'err'); return; }
+    if (res.status === 429) { show('היו יותר מדי ניסיונות עם סיסמה שגויה. אפשר לנסות שוב בעוד רבע שעה.', 'err'); return; }
+    if (!res.ok) { show('משהו לא עבד בשרת (' + res.status + '). אפשר לנסות שוב.', 'err'); return; }
+    const body = await res.json();
+    if (!append) $('rows').textContent = '';
+    for (const e of body.events) $('rows').appendChild(row(e));
+    next = body.next;
+    $('more').hidden = !next;
+    $('wrap').hidden = !$('rows').children.length;
+    $('callnote').hidden = !callId;
+    show($('rows').children.length ? '' : 'אין אירועים שמתאימים לחיפוש', 'info');
+  }
+
+  function row(e) {
+    const tr = document.createElement('tr');
+    tr.className = e.kind === 'step' ? 'step' : e.level;
+    const td = (c) => { const x = document.createElement('td'); if (c) x.className = c; tr.appendChild(x); return x; };
+    td('when').textContent = when.format(new Date(e.at));
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.textContent = LABEL[e.kind] || e.kind;
+    td().appendChild(chip);
+    const who = td('who');
+    if (e.name) { const b = document.createElement('bdi'); b.textContent = e.name; who.appendChild(b); }
+    if (e.phone) { const b = document.createElement('bdi'); b.className = 'phone'; b.textContent = e.phone; who.appendChild(b); }
+    const det = td();
+    const line = document.createElement('div');
+    line.textContent = describe(e);
+    det.appendChild(line);
+    // A step: what the line said back, sentence by sentence.
+    if (e.kind === 'step' && Array.isArray(e.detail.said) && e.detail.said.length) {
+      const ul = document.createElement('ul');
+      ul.className = 'said';
+      for (const t of e.detail.said) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
+      det.appendChild(ul);
+    }
+    if (e.call_id && !callId) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'link'; btn.textContent = 'כל השיחה';
+      btn.addEventListener('click', () => { callId = e.call_id; next = 0; load(false); });
+      det.appendChild(btn);
+    }
+    if (e.level === 'error' || e.kind === 'upload_invalid') {
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(e.detail, null, 2);
+      det.appendChild(pre);
+    }
+    return tr;
+  }
+
+  function show(text, kind) {
+    $('msg').hidden = !text;
+    $('msg').textContent = text;
+    $('msg').className = 'msg ' + kind;
+  }
+
+  $('filters').addEventListener('submit', (ev) => { ev.preventDefault(); next = 0; load(false); });
+  $('more').addEventListener('click', () => load(true));
+  $('allcalls').addEventListener('click', () => { callId = ''; next = 0; load(false); });
+
+  // ---------- "who is coming": one month of classes, and who is in each (/api/rosters) ----------
+  const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+  const STATUS = { regular: 'קבועה', cancelled: 'ביטלה', makeup: 'משלימה', teacher: 'נוספה על ידי המורה', waiting: 'ממתינה לצינתוק' };
+  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+  const thisMonth = todayIso.slice(0, 7);
+  const shiftMonth = (m, n) => { const d = new Date(m + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+  const firstMonth = shiftMonth(thisMonth, -12); // a year back, like the log
+  const lastMonth = shiftMonth(thisMonth, 1);    // the line knows two weeks ahead
+  let month = thisMonth;
+  let tab = 'log';
+
+  function setTab(t) {
+    tab = t;
+    $('tab-log').setAttribute('aria-selected', String(t === 'log'));
+    $('tab-who').setAttribute('aria-selected', String(t === 'who'));
+    for (const id of ['filters', 'wrap', 'moreWrap', 'loghelp']) $(id).hidden = t !== 'log' || (id === 'wrap' && !$('rows').children.length);
+    for (const id of ['whopw', 'who', 'whohelp']) $(id).hidden = t !== 'who';
+    show('', 'info');
+    if (t === 'who') { $('pw2').value = $('pw').value; if ($('pw2').value) loadMonth(); }
+  }
+  $('tab-log').addEventListener('click', () => setTab('log'));
+  $('tab-who').addEventListener('click', () => setTab('who'));
+  $('whopw').addEventListener('submit', (ev) => { ev.preventDefault(); $('pw').value = $('pw2').value; loadMonth(); });
+  $('prevMonth').addEventListener('click', () => { month = shiftMonth(month, -1); loadMonth(); });
+  $('nextMonth').addEventListener('click', () => { month = shiftMonth(month, 1); loadMonth(); });
+
+  async function loadMonth() {
+    const pw = $('pw2').value;
+    $('monthName').textContent = MONTHS[Number(month.slice(5, 7)) - 1] + ' ' + month.slice(0, 4);
+    $('prevMonth').disabled = month <= firstMonth;
+    $('nextMonth').disabled = month >= lastMonth;
+    if (!pw) { show('צריך להקליד סיסמה', 'err'); return; }
+    try { sessionStorage.setItem('logs-pw', pw); } catch {}
+    show('טוען...', 'info');
+    let res;
+    try { res = await fetch('/api/rosters?month=' + month, { headers: { 'x-logs-password': pw } }); }
+    catch { show('אין חיבור לאינטרנט, או שהאתר חסום. אפשר לנסות שוב.', 'err'); return; }
+    if (res.status === 401) { show('הסיסמה שגויה', 'err'); return; }
+    if (res.status === 429) { show('היו יותר מדי ניסיונות עם סיסמה שגויה. אפשר לנסות שוב בעוד רבע שעה.', 'err'); return; }
+    if (!res.ok) { show('משהו לא עבד בשרת (' + res.status + '). אפשר לנסות שוב.', 'err'); return; }
+    const body = await res.json();
+    $('lessons').textContent = '';
+    for (const c of body.classes) $('lessons').appendChild(lesson(c));
+    show(body.classes.length ? '' : 'אין בקו שיעורים בחודש הזה', 'info');
+  }
+
+  function lesson(c) {
+    const box = document.createElement('div');
+    box.className = 'lesson' + (c.when < todayIso ? ' past' : '') + (c.when === todayIso ? ' today' : '');
+    const head = document.createElement('button');
+    head.type = 'button';
+    head.setAttribute('aria-expanded', 'false');
+    const span = (cl, text) => { const s = document.createElement('span'); s.className = cl; s.textContent = text; head.appendChild(s); };
+    span('day', `${dayOf(c.when)} ${dmy(c.when)} · ${c.time}`);
+    const n = (st) => c.people.filter((p) => p.status === st).length;
+    span('count', [`${c.taken} מתוך ${c.capacity}`,
+      n('cancelled') && `${n('cancelled')} ביטלו`,
+      (n('makeup') + n('teacher')) && `${n('makeup') + n('teacher')} משלימות`,
+      n('waiting') && `${n('waiting')} ממתינות`].filter(Boolean).join(' · '));
+    if (c.when === todayIso) span('note', 'היום');
+    if (c.movedFrom) span('note', 'הוזז מ-' + dmy(c.movedFrom));
+    if (c.savedAt) span('note', 'נשמר בהעלאה של ' + dmy(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(c.savedAt))));
+    box.appendChild(head);
+    let list = null;
+    head.addEventListener('click', () => {
+      if (list) { list.remove(); list = null; box.classList.remove('open'); head.setAttribute('aria-expanded', 'false'); return; }
+      list = document.createElement('ul');
+      list.className = 'people';
+      if (!c.people.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'אין אף אחת בשיעור הזה'; list.appendChild(li); }
+      for (const p of c.people) {
+        const li = document.createElement('li');
+        li.className = p.status;
+        const name = document.createElement('bdi');
+        name.textContent = p.name || 'נוספה בטלפון (בלי שם)';
+        li.appendChild(name);
+        if (p.phone) { const ph = document.createElement('bdi'); ph.className = 'phone'; ph.textContent = p.phone; li.appendChild(ph); }
+        const chip = document.createElement('span');
+        chip.className = 'chip ' + p.status;
+        chip.textContent = STATUS[p.status] || p.status;
+        li.appendChild(chip);
+        list.appendChild(li);
+      }
+      box.appendChild(list);
+      box.classList.add('open');
+      head.setAttribute('aria-expanded', 'true');
+    });
+    return box;
+  }
+
+  if ($('pw').value) load(false);
+</script>
+</body>
+</html>
