@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>Studio Demo</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="layout">
+    <aside class="nav" id="nav"></aside>
+    <div class="main">
+      <header class="topbar">
+        <div>
+          <div id="topbar-date" class="topbar-date"></div>
+          <h1 id="screen-title"></h1>
+        </div>
+        <div class="topbar-end">
+          <span id="save-status" class="save-status" aria-live="polite"></span>
+          <button id="lang-toggle" class="btn btn-secondary btn-small" type="button"></button>
+        </div>
+      </header>
+      <!-- The reminders scroll away with the screen, so they never take half of it. -->
+      <div id="scroll" class="scroll">
+        <div id="banners"></div>
+        <main id="content" class="content"></main>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="modal-root"></div>
+
+  <script src="i18n.js"></script>
+  <script src="format.js"></script>
+  <script src="validate.js"></script>
+  <script src="model.js"></script>
+  <script src="roster.js"></script>
+  <script src="billing.js"></script>
+  <script src="schedule.js"></script>
+  <script src="line-export.js"></script>
+  <script src="line-key.js"></script>
+  <script src="help-content.js"></script>
+  <script src="ui.js"></script>
+  <script src="icons.js"></script>
+  <script src="screens/placeholder.js"></script>
+  <script src="screens/backup.js"></script>
+  <script src="screens/students.js"></script>
+  <script src="screens/payments.js"></script>
+  <script src="screens/debts.js"></script>
+  <script src="screens/classes.js"></script>
+  <script src="screens/appt.js"></script>
+  <script src="screens/diary.js"></script>
+  <script src="screens/today.js"></script>
+  <script src="screens/settings.js"></script>
+  <script src="screens/help.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
