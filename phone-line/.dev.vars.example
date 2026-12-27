@@ -1,0 +1,5 @@
+# Copy this file to .dev.vars for the local run (npm run dev). Invented values.
+IVR_SECRET=local-secret
+UPLOAD_PASSWORD=local-password
+ADMIN_PHONES=0500000099
+ADMIN_CODE=1234

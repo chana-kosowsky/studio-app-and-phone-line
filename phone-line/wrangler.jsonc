@@ -1,0 +1,37 @@
+// The phone line: one Cloudflare Worker with a D1 database.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "studio-line",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  // The upload page and the log page are served from public/.
+  // The Worker runs first only for its own routes (/ivr/..., /api/...); everything else is a file.
+  "assets": {
+    "directory": "public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/ivr/*", "/api/*"]
+  },
+  // Your own database: npx wrangler d1 create studio-line, then put its id here.
+  // The local run and the tests work with this placeholder.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "studio-line",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "schema"
+    }
+  ],
+  // Secrets are never written here. Locally they come from .dev.vars (see .dev.vars.example);
+  // online, set them with: npx wrangler secret put <NAME>
+  //   IVR_SECRET       the secret part of the Yemot api_link (/ivr/<IVR_SECRET>)
+  //   UPLOAD_PASSWORD  the password of the upload page and the log page
+  //   ADMIN_PHONES     the teacher's phone number(s), comma separated: they get the teacher's menu
+  //   ADMIN_CODE       the 4-digit code of the teacher's menu
+  //   YEMOT_TOKEN      the Yemot API key, for RunTzintuk (without it no tzintuk is sent)
+  //   YEMOT_TOKEN_EXPIRES  its expiry date (YYYY-MM-DD), for the renewal reminder (src/key-expiry.js)
+  // Plain settings (not secret), in "vars":
+  //   OPENING_SOUND    a sound before the opening sentence, once uploaded to Yemot: "/8/bell" is
+  //                    audio/bell.wav in extension 8
+  //   MESSAGES_FOLDER, CALLBACKS_FOLDER, PROMPTS_FOLDER  Yemot extensions for recordings (/3, /7, /8)
+  "observability": { "enabled": true }
+}
