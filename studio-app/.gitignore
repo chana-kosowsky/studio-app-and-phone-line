@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.dev-data/
+.test-data/
+.line-test-data/
+shots/
+qa-out/
