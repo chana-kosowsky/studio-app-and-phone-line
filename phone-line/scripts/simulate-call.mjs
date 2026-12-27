@@ -8,8 +8,7 @@
 // --sql: run before the call, for what was done on the live line (e.g. her cancellation).
 // Prints, for each step, what the line says and which keys it accepts, then the log of the call.
 import fs from 'node:fs';
-import path from 'node:path';
-import { getPlatformProxy } from 'wrangler';
+import { openLocalDb } from './local-db.js';
 import { statements } from '../src/upload.js';
 import { handleCall } from '../src/ivr/call.js';
 
@@ -34,13 +33,8 @@ const now = at ? new Date(Date.parse(at + ':00Z') - 2 * 3600e3) : new Date();
 const print = console.log;
 console.log = (...x) => { if (!String(x[0]).startsWith('{')) print(...x); };
 
-const proxy = await getPlatformProxy({ persist: false });
-const db = proxy.env.DB;
+const { db, close } = await openLocalDb();
 try {
-  const schema = fs.readdirSync('schema').filter((f) => f.endsWith('.sql')).sort()
-    .flatMap((f) => fs.readFileSync(path.join('schema', f), 'utf8').replace(/--[^\n]*/g, '').split(';'))
-    .map((s) => s.trim()).filter(Boolean);
-  for (const sql of schema) await db.prepare(sql).run();
   const list = statements(JSON.parse(fs.readFileSync(file, 'utf8')), now.toISOString());
   await db.batch(list.map((s) => db.prepare(s.sql).bind(...s.params)));
   for (const sql of sqls) await db.prepare(sql).run();
@@ -79,5 +73,5 @@ try {
   console.log('\n=== ביומן');
   for (const e of ev) console.log(`  ${e.kind} ${e.detail}`);
 } finally {
-  await proxy.dispose();
+  await close();
 }

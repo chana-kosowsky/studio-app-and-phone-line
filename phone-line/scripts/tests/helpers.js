@@ -2,10 +2,8 @@
 // before every test, and a simulated Yemot call. Not a test file itself (no .test.js).
 // Fixed clock: Sunday 22/11/2026, 10:00 in Israel.
 import { before, after, beforeEach } from 'node:test';
-import fs from 'node:fs';
-import path from 'node:path';
 import { createRequire } from 'node:module';
-import { getPlatformProxy } from 'wrangler';
+import { openLocalDb } from '../local-db.js';
 import { statements } from '../../src/upload.js';
 import { handleCall } from '../../src/ivr/call.js';
 
@@ -37,20 +35,13 @@ export function studioData() {
   return d;
 }
 
-let proxy;
+let local;
 export let db;
 export let env;
 
-function schemaStatements() {
-  return fs.readdirSync('schema').filter((f) => f.endsWith('.sql')).sort()
-    .flatMap((f) => fs.readFileSync(path.join('schema', f), 'utf8').replace(/--[^\n]*/g, '').split(';'))
-    .map((s) => s.trim()).filter(Boolean);
-}
-
 before(async () => {
-  proxy = await getPlatformProxy({ persist: false });
-  db = proxy.env.DB;
-  for (const sql of schemaStatements()) await db.prepare(sql).run();
+  local = await openLocalDb();
+  db = local.db;
   env = { DB: db, MESSAGES_FOLDER: '/3', ADMIN_PHONES: '0521234567, 0779999999', ADMIN_CODE: '4321' };
 });
 // What calls left running after their answer (waitUntil: log writes, tzintukim). Settled before the
@@ -58,11 +49,12 @@ before(async () => {
 // later test fail or hang.
 const pending = [];
 const settle = async () => { while (pending.length) await Promise.allSettled(pending.splice(0)); };
-after(async () => { await settle(); await proxy.dispose(); });
+after(async () => { await settle(); await local.close(); });
 
 beforeEach(async () => {
   await settle();
-  for (const tb of ['cancellations', 'bookings', 'waitlist', 'admin_changes', 'call_state', 'messages', 'prompts', 'events', 'line_students', 'callbacks', 'special_classes', 'special_signups', 'special_state', 'class_rosters', 'password_tries']) await db.prepare(`DELETE FROM ${tb}`).run();
+  const tables = ['cancellations', 'bookings', 'waitlist', 'admin_changes', 'call_state', 'messages', 'prompts', 'events', 'line_students', 'callbacks', 'special_classes', 'special_signups', 'special_state', 'class_rosters', 'password_tries'];
+  await db.batch(tables.map((tb) => db.prepare(`DELETE FROM ${tb}`)));
   await uploadStudio(studioData());
 });
 
